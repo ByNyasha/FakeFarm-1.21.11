@@ -230,7 +230,7 @@ public class FakeFarm implements ClientModInitializer {
             BlockPos p = BlockPos.ofFloored(x, e.getY() + 0.01 + dy, z);
             if (!fits(p)) continue;
             e.setPosition(x, p.getY(), z);
-            e.limbAnimator.updateLimbs((float) Math.min(1.5, speed * 8), 0.4f);
+            e.limbAnimator.updateLimb((float) Math.min(1.5, speed * 8), 0.4f);
             return true;
         }
         return false;
