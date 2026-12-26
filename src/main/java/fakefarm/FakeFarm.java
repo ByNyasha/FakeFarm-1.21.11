@@ -99,7 +99,6 @@ public class FakeFarm implements ClientModInitializer {
         }
         float charge = player.getAttackCooldownProgress(0.5f);
         damage *= 0.2 + charge * charge * 0.8;
-        player.resetLastAttackedTicks();
         anger(player, mob);
         e.setHealth(Math.max(0, e.getHealth() - (float) damage));
         e.animateDamage(0);
@@ -230,7 +229,6 @@ public class FakeFarm implements ClientModInitializer {
             BlockPos p = BlockPos.ofFloored(x, e.getY() + 0.01 + dy, z);
             if (!fits(p)) continue;
             e.setPosition(x, p.getY(), z);
-            e.limbAnimator.updateLimb((float) Math.min(1.5, speed * 8), 0.4f);
             return true;
         }
         return false;
