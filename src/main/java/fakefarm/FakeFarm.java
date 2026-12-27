@@ -91,6 +91,7 @@ public class FakeFarm implements ClientModInitializer {
     private void attack(PlayerEntity player, ClientWorld w, Mob mob) {
         EndermanEntity e = mob.entity;
         if (e.getHealth() <= 0) return;
+
         double damage = 1;
         AttributeModifiersComponent mods = player.getMainHandStack()
                 .getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
@@ -99,12 +100,15 @@ public class FakeFarm implements ClientModInitializer {
         }
         float charge = player.getAttackCooldownProgress(0.5f);
         damage *= 0.2 + charge * charge * 0.8;
+        player.resetLastAttackedTicks();
         anger(player, mob);
+
         e.setHealth(Math.max(0, e.getHealth() - (float) damage));
         e.animateDamage(0);
         label(e);
         play(w, e.getX(), e.getY(), e.getZ(),
                 e.getHealth() > 0 ? SoundEvents.ENTITY_ENDERMAN_HURT : SoundEvents.ENTITY_ENDERMAN_DEATH);
+
         if (e.getHealth() <= 0) drop(w, e);
     }
 
@@ -130,12 +134,16 @@ public class FakeFarm implements ClientModInitializer {
         }
         if (world == null || client.player == null || client.isPaused()) return;
         ticks++;
+
         for (BlockPos pos : spawners.keySet()) {
             if (!world.getBlockState(pos).isOf(Blocks.SPAWNER)) place(world, pos);
             long count = mobs.stream().filter(m -> m.spawner.equals(pos)).count();
             if (ticks % SPAWN_DELAY == 0 && count < MAX_MOBS
-                    && client.player.squaredDistanceTo(pos.toCenterPos()) < 32 * 32) spawn(pos);
+                    && client.player.squaredDistanceTo(pos.toCenterPos()) < 32 * 32) {
+                spawn(pos);
+            }
         }
+
         for (Iterator<Mob> it = mobs.iterator(); it.hasNext(); ) {
             Mob m = it.next();
             if (m.entity.isRemoved()) { it.remove(); continue; }
@@ -144,9 +152,12 @@ public class FakeFarm implements ClientModInitializer {
                     world.removeEntity(m.entity.getId(), Entity.RemovalReason.KILLED);
                     it.remove();
                 }
-            } else think(client.player, m);
+            } else {
+                think(client.player, m);
+            }
         }
         updateHearts(client.player);
+
         for (Iterator<Loot> it = loot.iterator(); it.hasNext(); ) {
             Loot l = it.next();
             if (l.entity.isRemoved()) { it.remove(); continue; }
@@ -186,17 +197,22 @@ public class FakeFarm implements ClientModInitializer {
         EndermanEntity e = m.entity;
         if (!m.angry && isStaring(player, e)) anger(player, m);
         if (m.cooldown > 0) m.cooldown--;
+
         double dist = e.distanceTo(player);
         if (m.angry && (dist > 40 || !player.isAlive())) calm(m);
+
         if (m.angry) {
             face(e, player.getEntityPos());
             if (dist > 1.8) {
                 if (!walk(e, player.getEntityPos(), 0.25)) m.stuck++;
                 if (m.stuck > 20 || dist > 12) teleport(m, player.getBlockPos());
-            } else if (m.cooldown == 0 && player.canSee(e)) hit(player, m);
+            } else if (m.cooldown == 0 && player.canSee(e)) {
+                hit(player, m);
+            }
         } else {
-            if (m.goal == null && random.nextInt(80) == 0)
+            if (m.goal == null && random.nextInt(80) == 0) {
                 m.goal = m.spawner.toBottomCenterPos().add(random.nextInt(11) - 5, 0, random.nextInt(11) - 5);
+            }
             if (m.goal != null) {
                 face(e, m.goal);
                 double dx = m.goal.x - e.getX(), dz = m.goal.z - e.getZ();
@@ -229,6 +245,7 @@ public class FakeFarm implements ClientModInitializer {
             BlockPos p = BlockPos.ofFloored(x, e.getY() + 0.01 + dy, z);
             if (!fits(p)) continue;
             e.setPosition(x, p.getY(), z);
+            e.limbAnimator.updateLimb((float) Math.min(1.5, speed * 8), 0.4f);
             return true;
         }
         return false;
@@ -296,8 +313,9 @@ public class FakeFarm implements ClientModInitializer {
 
     private void place(ClientWorld w, BlockPos pos) {
         w.setBlockState(pos, Blocks.SPAWNER.getDefaultState(), 19);
-        if (w.getBlockEntity(pos) instanceof MobSpawnerBlockEntity be)
+        if (w.getBlockEntity(pos) instanceof MobSpawnerBlockEntity be) {
             be.setEntityType(EntityType.ENDERMAN, w.getRandom());
+        }
     }
 
     private void remove(ClientWorld w, BlockPos pos) {
